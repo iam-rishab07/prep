@@ -1,0 +1,84 @@
+import org.openqa.selenium.By;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+public class FeedbackLoadAndPerfTest {
+    static final String URL = "file:///D:\\My Projects\\Msc\\STQA\\practical9\\feedback.html";
+
+    // Part A: Single-User Performance Test (5 Iterations)
+    public static void runSingleUserPerformance() {
+        WebDriver driver = new ChromeDriver();
+        long total = 0, min = Long.MAX_VALUE, max = Long.MIN_VALUE;
+        System.out.println("--- Part A: Single-User Performance (5 Iterations) ---");
+
+        for (int i = 1; i <= 5; i++) {
+            long start = System.currentTimeMillis();
+            driver.get(URL);
+            driver.findElement(By.id("sname")).sendKeys("Student_" + i);
+            driver.findElement(By.id("comment")).sendKeys("Great lab session");
+            driver.findElement(By.id("submitBtn")).click();
+            String msg = driver.findElement(By.id("status")).getText();
+            long elapsed = System.currentTimeMillis() - start;
+
+            total += elapsed;
+            if (elapsed < min) min = elapsed;
+            if (elapsed > max) max = elapsed;
+
+            System.out.println("Iteration " + i + ": " + elapsed + " ms | " + msg);
+        }
+
+        System.out.println("Min: " + min + " ms | Max: " + max + " ms | Avg: " + (total / 5.0) + " ms\n");
+        driver.quit();
+    }
+
+    // Part B: Multi-User Concurrent Load Test (5 Users)
+    static class VirtualUser implements Runnable {
+        private final int userId;
+
+        VirtualUser(int userId) {
+            this.userId = userId;
+        }
+
+        @Override
+        public void run() {
+            ChromeOptions options = new ChromeOptions();
+            options.addArguments("--headless=new");
+            WebDriver driver = new ChromeDriver(options);
+
+            try {
+                long start = System.currentTimeMillis();
+                driver.get(URL);
+                driver.findElement(By.id("sname")).sendKeys("User_" + userId);
+                driver.findElement(By.id("comment")).sendKeys("Load test feedback");
+                driver.findElement(By.id("submitBtn")).click();
+                String msg = driver.findElement(By.id("status")).getText();
+                long elapsed = System.currentTimeMillis() - start;
+
+                System.out.println("Concurrent User " + userId + " -> " + msg + " (" + elapsed + " ms)");
+            } finally {
+                driver.quit();
+            }
+        }
+    }
+
+    public static void runConcurrentLoadTest(int users) throws InterruptedException {
+        System.out.println("--- Part B: Multi-User Concurrent Load Test (" + users + " Users) ---");
+        ExecutorService executor = Executors.newFixedThreadPool(users);
+
+        for (int i = 1; i <= users; i++) {
+            executor.submit(new VirtualUser(i));
+        }
+
+        executor.shutdown();
+        executor.awaitTermination(1, TimeUnit.MINUTES);
+    }
+
+    public static void main(String[] args) throws InterruptedException {
+        runSingleUserPerformance();
+        runConcurrentLoadTest(5);
+    }
+}
